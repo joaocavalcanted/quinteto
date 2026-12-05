@@ -22,3 +22,5 @@ python3 build.py      # gera index.html
 ```
 
 Site estático, publicado na Vercel. Dados: Basketball-Reference, Olympedia e Wikipédia. Projeto de fã, sem vínculo com a NBA, a FIBA ou o COI.
+
+Cada push na `main` publica o site automaticamente na Vercel.
