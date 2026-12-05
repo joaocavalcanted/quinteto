@@ -1,0 +1,75 @@
+Quinteto — pronto para publicar na Vercel
+=========================================
+
+Esta pasta E o site. Nada para instalar, nada para compilar: um arquivo HTML
+com o jogo inteiro e os dados das duas ligas dentro.
+
+  index.html    o jogo (NBA 1949-50 a 2025-26 + Olimpiadas 1952 a 2024)
+  vercel.json   cabecalhos: cache, CSP e protecoes basicas
+  favicon.svg   icone da aba
+  robots.txt    libera a indexacao
+
+
+CAMINHO 1 - arrastar e soltar (nao precisa instalar nada)
+---------------------------------------------------------
+1. Abra  https://vercel.com/drop
+2. Arraste esta pasta (ou o quinteto-vercel.zip) para a pagina.
+3. Logado: escolha o time e o nome do projeto e clique em Deploy.
+   Deslogado: publica na hora, mas e temporario - entre com uma conta
+   gratuita e reivindique o deploy para ele continuar no ar.
+
+
+CAMINHO 2 - linha de comando (precisa do Node instalado)
+---------------------------------------------------------
+Abra o terminal nesta pasta e rode:
+
+    npm i -g vercel
+    vercel --prod
+
+A primeira vez pede login e cria o projeto. Depois, para republicar basta
+rodar  vercel --prod  de novo nesta pasta.
+
+
+PARA ATUALIZAR O JOGO DEPOIS
+-----------------------------
+No projeto:  python3 build.py
+Isso refaz esta pasta (dist/site) e tambem a versao de fragmento usada na
+pagina do claude.ai (dist/quinteto.html). Publique de novo pelo mesmo caminho.
+
+Os fontes ficam em src/: page.html (marcacao e CSS), engine.js (a logica pura),
+app.js (a interface) e os dois JSON de dados.
+
+Testes:  python3 tiro/suite.py      a suite de interface (Playwright)
+         python3 tiro/mutantes.py   reinstala cada defeito corrigido e exige
+                                    que a SUITE INTEIRA falhe por causa dele
+
+AS REGRAS QUE NAO PODEM SER FURADAS (cada uma veio de um defeito real)
+-----------------------------------------------------------------------
+1. Toda troca de tela que descarta a partida passa por trocaDeTela(): ela
+   fecha o painel aberto e, se ha partida em andamento, pergunta antes.
+   Nenhum onclick chama comecaPartida() ou voltaPraHome() direto.
+2. Quem grava a partida tambem a defende: a batida de aba viva vale para
+   tudo que guardavel() considera gravavel, inclusive a campanha encerrada.
+3. Um ponto unico escreve ou apaga quinteto.game: gravaPartida().
+4. Fechar painel SEMPRE retoma a partida (fecharPainel, sem parametro).
+5. limpaCaches() zera tudo que e derivado dos dados da liga.
+
+ATENCAO: o pipeline em Python que gerava data.json e oly.json a partir das
+estatisticas se perdeu junto com o conteiner onde foi escrito. Os dois JSON
+aqui sao dado fixo. Para incluir uma temporada nova seria preciso reescrever
+esse pipeline.
+
+
+O BOTAO DE APOIO ESTA OCULTO
+-----------------------------
+Enquanto nao houver chave PIX nem link de doacao, o botao "Apoiar" nao
+aparece, para a pagina nao prometer uma doacao que nao existe. Para ligar,
+procure  var SUPPORT = {  no index.html e preencha:
+
+    pix: 'sua-chave-aleatoria',
+    link: 'https://ko-fi.com/seu-usuario',
+    linkLabel: 'Ko-fi'
+
+USE SOMENTE CHAVE PIX ALEATORIA. E-mail, telefone e CPF ficariam escritos
+no codigo-fonte, que e publico. E qualquer chave PIX ja revela seu nome
+completo, seu banco e parte do seu CPF a quem inicia o pagamento.
