@@ -412,6 +412,42 @@ footer.foot a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- progresso, conquistas, álbum, modos especiais ---- */
+.prog { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+.prog .lvl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.prog .lvl .n { grid-row: span 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-display); font-weight: 900; font-size: 20px; background: var(--gold); color: #17140F; }
+.prog .lvl b { display: block; }
+.prog .lvl small { color: var(--muted); font-size: 12.5px; }
+.xpbar { display: block; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.xpbar i { display: block; height: 100%; background: var(--ball); border-radius: inherit; }
+.prog .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: baseline; gap: 2px; flex-wrap: wrap; padding: 7px 12px; border-radius: var(--r-chip); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; }
+button.chip { cursor: pointer; }
+button.chip:hover { border-color: var(--gold); }
+.chip small { color: var(--muted); font-size: 12px; }
+.chip.fogo b { color: var(--ball); }
+.especiais { display: grid; gap: 10px; }
+.especiais h3 { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.conq { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.conq li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-top: 1px dashed var(--line); }
+.conq li:first-child { border-top: 0; }
+.conq li .em { font-size: 20px; text-align: center; }
+.conq li b { display: block; font-size: 14px; }
+.conq li small { color: var(--muted); font-size: 12.5px; }
+.conq li.off { opacity: .55; }
+.conq li.nova b { color: var(--gold); }
+.album { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.album li { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 4.5em; gap: 10px; align-items: center; font-size: 13.5px; }
+.album li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album li i { display: block; height: 7px; border-radius: 99px; background: linear-gradient(90deg, var(--gold) var(--v), var(--surface-2) var(--v)); }
+.album li b { text-align: right; font-variant-numeric: tabular-nums; }
+.ganhos { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ganhos .xp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--f-display); font-weight: 900; font-size: 22px; color: var(--gold); }
+.ganhos .xp .note { font-family: var(--f-body); font-weight: 400; margin: 0; }
+.duelo { margin: 0; font-weight: 600; }
+.duelo.ok { color: var(--win); }
+.duelo.bad { color: var(--ball); }
 </style>
 </head>
 <body>
@@ -1208,15 +1244,284 @@ footer.foot a { color: inherit; }
     try { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; } catch (e) { return Math.floor(Math.random() * 4294967295); }
   }
 
+  // ---------- progresso: nível, sequência, conquistas e álbum ----------
+  // Fica numa chave própria (quinteto.prog) para não mexer no formato de quinteto.v2: quem
+  // já jogava não perde nada, e um progresso corrompido não derruba as estatísticas.
+  var PROG = 'quinteto.prog';
+  function loadProg() {
+    var p = readStore(PROG);
+    p.xp = typeof p.xp === 'number' && isFinite(p.xp) && p.xp >= 0 ? p.xp : 0;
+    p.ach = plainObject(p.ach) || {};
+    p.album = plainObject(p.album) || {};
+    p.album.nba = plainObject(p.album.nba) || {};
+    p.album.oly = plainObject(p.album.oly) || {};
+    p.bestStreak = typeof p.bestStreak === 'number' && isFinite(p.bestStreak) ? p.bestStreak : 0;
+    return p;
+  }
+  function saveProg(p) { try { localStorage.setItem(PROG, JSON.stringify(p)); } catch (e) { naoSalvou(); } }
+  var NIVEIS = [[0, 'Novato'], [150, 'Reserva'], [400, 'Sexto homem'], [800, 'Titular'], [1500, 'All-Star'],
+    [2600, 'Craque'], [4200, 'MVP'], [6500, 'Lenda'], [10000, 'Hall da Fama']];
+  function nivel(xp) {
+    var i = 0;
+    while (i + 1 < NIVEIS.length && xp >= NIVEIS[i + 1][0]) i++;
+    var prox = NIVEIS[i + 1];
+    return { n: i + 1, nome: NIVEIS[i][1], base: NIVEIS[i][0], prox: prox ? prox[0] : null, proxNome: prox ? prox[1] : null };
+  }
+  function diaKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function diaAnterior(key) { var p = key.split('-'); return diaKey(new Date(+p[0], +p[1] - 1, +p[2] - 1)); }
+  // Um dia conta para a sequência se QUALQUER desafio do dia foi jogado: NBA ou Olimpíadas,
+  // clássico ou almanaque. Sem jogar hoje a sequência ainda está viva, mas não cresce.
+  function sequencia(all) {
+    var dias = {};
+    [all.daily, all.dailyAlm, all.oly && all.oly.daily, all.oly && all.oly.dailyAlm].forEach(function (d) {
+      if (d) for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) dias[k] = 1;
+    });
+    var hoje = todayKey(), k = dias[hoje] ? hoje : diaAnterior(hoje), n = 0;
+    while (dias[k] && n < 4000) { n++; k = diaAnterior(k); }
+    return { n: n, hoje: !!dias[hoje] };
+  }
+  // Semana começa na segunda. A chave é a data dessa segunda.
+  function weekKey() { var d = new Date(); return diaKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7)); }
+
+  // ---- regras (modos especiais e desafio da semana) ----
+  var TETO = 560, TETO_MIN = 72, SEM_ESTRELA = 85;
+  function franquiasDaRegra() { // só franquias/seleções com temporadas suficientes para 7 escolhas
+    var n = {}, out = [];
+    D.t.forEach(function (t) { n[t.f] = (n[t.f] || 0) + 1; });
+    D.fr.forEach(function (f, i) { if (n[i] >= 9 && f[0] !== 'EXT') out.push(i); });
+    return out;
+  }
+  function decadas() { return oly() ? [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] : [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]; }
+  function naDecada(y, v) { return oly() ? (y >= v && y <= v + 9) : (y >= v + 1 && y <= v + 10); }
+  function decLabel(v) { return 'Só anos ' + (v < 2000 ? String(v).slice(2) : String(v)); }
+  function regraNome(r) {
+    if (!r) return '';
+    if (r.k === 'dec') return decLabel(r.v);
+    if (r.k === 'fr') return (oly() ? 'Seleção única: ' : 'Franquia única: ') + (D.fr[r.v] ? D.fr[r.v][1] : '?');
+    if (r.k === 'sem') return 'Sem estrelas';
+    if (r.k === 'teto') return 'Teto salarial';
+    return '';
+  }
+  function regraDesc(r) {
+    if (!r) return '';
+    if (r.k === 'dec') return oly() ? 'Só saem seleções das Olimpíadas da década de ' + r.v + '.' : 'Só saem temporadas de ' + (r.v) + '-' + String(r.v + 1).slice(2) + ' a ' + (r.v + 9) + '-' + String(r.v + 10).slice(2) + '.';
+    if (r.k === 'fr') return 'Todos os sorteios são ' + (oly() ? 'edições olímpicas da mesma seleção.' : 'temporadas da mesma franquia.');
+    if (r.k === 'sem') return 'Nenhum jogador com nota ' + SEM_ESTRELA + ' ou mais pode ser escolhido.';
+    if (r.k === 'teto') return 'A soma das notas dos 7 jogadores não pode passar de ' + TETO + ' (média de ' + f1(TETO / 7) + ').';
+    return '';
+  }
+  // Sem estrelas e teto salarial precisam dos números à vista: no almanaque a própria regra
+  // entregaria quem é bom. Essas duas sempre rodam no clássico.
+  function regraForcaClassico(r) { return !!r && (r.k === 'sem' || r.k === 'teto'); }
+  function sorteiaRegra(rng, k) {
+    var tipos = ['dec', 'fr', 'sem', 'teto'];
+    k = k || tipos[Math.floor(rng() * tipos.length)];
+    if (k === 'dec') { var ds = decadas(); return { k: 'dec', v: ds[Math.floor(rng() * ds.length)] }; }
+    if (k === 'fr') { var fs = franquiasDaRegra(); return { k: 'fr', v: fs[Math.floor(rng() * fs.length)] }; }
+    return { k: k, v: 0 };
+  }
+  function regraDaSemana(wk) { return sorteiaRegra(E.mulberry32(E.hashStr('quinteto|regra|' + liga + '|' + wk))); }
+  function regraValida(r) {
+    if (r == null) return true;
+    if (!plainObject(r) || ['dec', 'fr', 'sem', 'teto'].indexOf(r.k) < 0 || typeof r.v !== 'number' || !isFinite(r.v)) return false;
+    if (r.k === 'fr') return franquiasDaRegra().indexOf(r.v) >= 0;
+    if (r.k === 'dec') return decadas().indexOf(r.v) >= 0;
+    return true;
+  }
+  function elegivel(ti, r) {
+    var t = D.t[ti];
+    if (r.k === 'dec') return naDecada(t.y, r.v);
+    if (r.k === 'fr') return t.f === r.v;
+    return true;
+  }
+  // Mesmo espírito do sorteio normal (franquia uniforme, temporada com estrela sai menos),
+  // só que dentro do que a regra permite. Determinístico pela semente: o desafio da semana
+  // e o link de duelo dão a mesma sequência para todo mundo.
+  function RuleRoller(seed, r) {
+    this.rng = E.mulberry32(seed ^ 0x2545F491); this.seen = {}; this.ok = [];
+    for (var i = 0; i < D.t.length; i++) if (elegivel(i, r)) this.ok.push(i);
+  }
+  RuleRoller.prototype.next = function () {
+    var seen = this.seen, pool = this.ok.filter(function (ti) { return !seen[ti]; });
+    if (!pool.length) pool = this.ok;
+    var byF = {}, fs = [];
+    pool.forEach(function (ti) { var f = D.t[ti].f; if (!byF[f]) { byF[f] = []; fs.push(f); } byF[f].push(ti); });
+    var list = byF[fs[Math.floor(this.rng() * fs.length)]], peso = function (ti) {
+      var s = D.t[ti].star; return E.CFG.STAR_W[s.level] * Math.pow(E.CFG.STAR_EXTRA, Math.max(0, s.n90 - 1));
+    }, tot = 0, i;
+    for (i = 0; i < list.length; i++) tot += peso(list[i]);
+    var x = this.rng() * tot, ti = list[list.length - 1];
+    for (i = 0; i < list.length; i++) { x -= peso(list[i]); if (x <= 0) { ti = list[i]; break; } }
+    this.seen[ti] = 1;
+    return ti;
+  };
+  function gastoTeto() { var s = 0; state.lineup.forEach(function (e) { if (e) s += D.t[e.ti].r[e.k][2]; }); return s; }
+  // Motivo para um jogador não poder ser escolhido pela regra da partida ('' = pode).
+  function bloqueio(p) {
+    var r = state.rule;
+    if (!r) return '';
+    if (r.k === 'sem' && p.ovr >= SEM_ESTRELA) return 'Acima do limite da regra (' + SEM_ESTRELA + '+)';
+    if (r.k === 'teto') {
+      var faltam = 7 - picksMade();
+      if (gastoTeto() + p.ovr + TETO_MIN * (faltam - 1) > TETO) return 'Não cabe no teto salarial';
+    }
+    return '';
+  }
+
+  // ---- conquistas ----
+  var FANTASMA = null; // franquias extintas (NBA) ou seleções fora das Olimpíadas desde antes de 1996
+  function fantasma(f) {
+    if (!FANTASMA) {
+      FANTASMA = {};
+      if (oly()) { var ult = {}; D.t.forEach(function (t) { ult[t.f] = Math.max(ult[t.f] || 0, t.y); }); for (var k in ult) if (ult[k] < 1996) FANTASMA[k] = 1; }
+      else D.fr.forEach(function (x, i) { if (x[0] === 'EXT') FANTASMA[i] = 1; });
+    }
+    return !!FANTASMA[f];
+  }
+  var CONQ = [
+    ['estreia', '🏀', 'Estreia', 'Termine a sua primeira campanha.'],
+    ['campeao', '🏆', 'Campeão', 'Ganhe um título.'],
+    ['perfeito', '💎', 'Perfeito', 'Faça a campanha perfeita: 16-0.'],
+    ['varrida', '🧹', 'Varrida', 'Ganhe a série final por 4-0.'],
+    ['jogo7', '😮‍💨', 'Jogo 7', 'Vença uma série no sétimo jogo.'],
+    ['zebra', '🦓', 'Zebra', 'Elimine um adversário mais forte que o seu time.'],
+    ['garimpeiro', '⛏️', 'Garimpeiro', 'Seja campeão com média de notas abaixo de 80.'],
+    ['tempo', '⏳', 'Máquina do tempo', 'Escale cinco titulares de cinco décadas diferentes.'],
+    ['fantasma', '👻', 'Time fantasma', 'Escale alguém de uma franquia extinta (NBA) ou de uma seleção que sumiu das Olimpíadas antes de 1996.'],
+    ['almanaque', '📖', 'Almanaque vivo', 'Seja campeão no modo almanaque.'],
+    ['memoria', '🧠', 'Memória de elefante', 'Acerte 7 de 7 no draft do almanaque.'],
+    ['olimpico', '🥇', 'Ouro olímpico', 'Seja campeão no modo Olimpíadas.'],
+    ['dupla', '🌎', 'Dupla coroa', 'Tenha títulos na NBA e nas Olimpíadas.'],
+    ['regra', '📜', 'Dentro da regra', 'Seja campeão num modo especial.'],
+    ['semana', '📅', 'Rei da semana', 'Seja campeão no desafio da semana.'],
+    ['duelo', '⚔️', 'Duelista', 'Vença um duelo de um amigo.'],
+    ['seq3', '🔥', 'Aquecendo', 'Jogue o desafio do dia 3 dias seguidos.'],
+    ['seq7', '🔥', 'Em chamas', 'Jogue o desafio do dia 7 dias seguidos.'],
+    ['seq30', '☄️', 'Imparável', 'Jogue o desafio do dia 30 dias seguidos.'],
+    ['album100', '📒', 'Colecionador', 'Tenha 100 jogadores no álbum.'],
+    ['album500', '📚', 'Enciclopédia', 'Tenha 500 jogadores no álbum.']
+  ];
+  function conqDe(id) { for (var i = 0; i < CONQ.length; i++) if (CONQ[i][0] === id) return CONQ[i]; return null; }
+  function avaliaConquistas(all, prog, seq) {
+    var sim = state.sim, ps = lineupPlayers(), ok = {}, eu = E.lineupPower(ps);
+    var tit = function (r) { return (r.titles || 0) + ((r.alm && r.alm.titles) || 0); };
+    ok.estreia = true;
+    ok.campeao = sim.champion;
+    ok.perfeito = sim.champion && sim.L === 0;
+    ok.varrida = sim.champion && sim.rounds[3].games.length === 4;
+    ok.jogo7 = sim.rounds.some(function (R) { return R.won && R.games.length === 7; });
+    ok.zebra = sim.rounds.some(function (R, i) { return R.won && state.opps[i].power > eu; });
+    ok.garimpeiro = sim.champion && E.lineupDetail(ps).base < 80;
+    var dec = {}; ps.slice(0, 5).forEach(function (p) { dec[Math.floor((oly() ? D.t[p.team].y : D.t[p.team].y - 1) / 10)] = 1; });
+    ok.tempo = Object.keys(dec).length === 5;
+    ok.fantasma = ps.some(function (p) { return fantasma(D.t[p.team].f); });
+    ok.almanaque = state.alm && sim.champion;
+    ok.memoria = state.alm && almHits() === 7;
+    ok.olimpico = oly() && sim.champion;
+    ok.dupla = tit(all) > 0 && tit(saneia(plainObject(all.oly) || {})) > 0;
+    ok.regra = !!state.rule && state.mode === 'free' && sim.champion;
+    ok.semana = state.mode === 'week' && sim.champion;
+    ok.duelo = !!state.vs && placarDuelo(sim) > placarDuelo(state.vs);
+    ok.seq3 = seq >= 3; ok.seq7 = seq >= 7; ok.seq30 = seq >= 30;
+    var nAlb = Object.keys(prog.album.nba).length + Object.keys(prog.album.oly).length;
+    ok.album100 = nAlb >= 100; ok.album500 = nAlb >= 500;
+    return CONQ.map(function (c) { return c[0]; }).filter(function (id) { return ok[id] && !prog.ach[id]; });
+  }
+  function placarDuelo(r) { return r.W * 10 - r.L; }
+  function xpDaCampanha(sim) {
+    var x = sim.W * 5;
+    sim.rounds.forEach(function (R) { if (R.won) x += 20; });
+    if (sim.champion) x += 60;
+    if (sim.champion && sim.L === 0) x += 100;
+    if (state.alm) x += almHits() * 5;
+    if (state.mode === 'daily' || state.mode === 'week') x += 20;
+    if (state.rule) x += 15;
+    return x;
+  }
+  // Chamado por record(), só para campanha que conta (nem rejogada, nem aba sem a vez).
+  function registraProgresso(all) {
+    var prog = loadProg(), sim = state.sim, antes = prog.xp;
+    var alb = prog.album[liga], novosNoAlbum = 0;
+    lineupPlayers().forEach(function (p) { if (!alb[p.pid]) { alb[p.pid] = 1; novosNoAlbum++; } });
+    var seq = sequencia(all).n;
+    if (seq > prog.bestStreak) prog.bestStreak = seq;
+    var xp = xpDaCampanha(sim), novas = avaliaConquistas(all, prog, seq);
+    novas.forEach(function (id) { prog.ach[id] = todayKey(); });
+    xp += novas.length * 50;
+    prog.xp = antes + xp;
+    saveProg(prog);
+    var na = nivel(antes), nd = nivel(prog.xp);
+    state.ganho = { xp: xp, nivel: nd.n > na.n ? nd.nome : '', novas: novas, album: novosNoAlbum, seq: state.mode === 'daily' ? seq : 0 };
+  }
+  // Índice do álbum: quem pode sair em cada franquia (os 10 listados de cada temporada).
+  var ALBUM_IDX = null; // zerado por limpaCaches()
+  function albumIdx() {
+    if (!ALBUM_IDX) {
+      ALBUM_IDX = D.fr.map(function () { return {}; });
+      D.t.forEach(function (t, ti) { E.shownKs(D, ti).forEach(function (k) { ALBUM_IDX[t.f][t.r[k][0]] = 1; }); });
+    }
+    return ALBUM_IDX;
+  }
+  function abreConquistas() {
+    var prog = loadProg(), n = Object.keys(prog.ach).filter(function (id) { return conqDe(id); }).length;
+    openDialog('Conquistas · ' + n + ' de ' + CONQ.length, [
+      h('ul', { class: 'conq' }, CONQ.map(function (c) {
+        var tem = prog.ach[c[0]];
+        return h('li', { class: tem ? 'on' : 'off' }, [h('span', { class: 'em', 'aria-hidden': 'true', text: tem ? c[1] : '🔒' }),
+          h('span', { style: 'min-width:0' }, [h('b', { text: c[2] }), h('small', { text: c[3] + (typeof tem === 'string' ? ' · ' + fmtDate(tem) : '') })])]);
+      }))
+    ], { largo: true });
+  }
+  function abreAlbum() {
+    var prog = loadProg(), alb = prog.album[liga], idx = albumIdx(), tot = 0, tem = 0;
+    var linhas = D.fr.map(function (f, i) {
+      var ids = Object.keys(idx[i]), n = ids.filter(function (pid) { return alb[pid]; }).length;
+      tot += ids.length; tem += n;
+      return { nome: f[1], n: n, t: ids.length };
+    }).filter(function (x) { return x.t; }).sort(function (a, b) { return b.n / b.t - a.n / a.t || a.nome.localeCompare(b.nome); });
+    openDialog('Álbum ' + (oly() ? 'olímpico' : 'da NBA'), [
+      h('p', { class: 'lede', text: 'Cada jogador que você leva até o fim de uma campanha vira figurinha. Você tem ' + tem + ' de ' + tot + ' (' + f1(tot ? tem / tot * 100 : 0) + '%).' }),
+      h('ul', { class: 'album' }, linhas.map(function (x) {
+        return h('li', null, [h('span', { text: x.nome }), h('i', { style: '--v:' + (x.t ? x.n / x.t * 100 : 0).toFixed(1) + '%' }), h('b', { text: x.n + '/' + x.t })]);
+      }))
+    ], { largo: true });
+  }
+  // ---- duelo entre amigos: a semente vai no link ----
+  function linkDuelo() {
+    var r = state.rule ? state.rule.k + (state.rule.k === 'dec' || state.rule.k === 'fr' ? state.rule.v : '') : '';
+    var cod = [state.seed.toString(36), liga, state.alm ? 1 : 0, r, state.sim.W + '-' + state.sim.L].join('_');
+    return location.origin + location.pathname + '?duelo=' + cod;
+  }
+  function leDuelo() {
+    var m = /[?&]duelo=([a-z0-9_-]+)/i.exec(location.search || '');
+    if (!m) return null;
+    var p = m[1].split('_');
+    if (p.length !== 5) return null;
+    var seed = parseInt(p[0], 36), wl = /^(\d{1,2})-(\d{1,2})$/.exec(p[4]), rm = /^(dec|fr|sem|teto)(\d*)$/.exec(p[3]);
+    if (!isFinite(seed) || seed < 0 || seed > 4294967295 || !wl || (p[1] !== 'nba' && p[1] !== 'oly')) return null;
+    var W = +wl[1], L = +wl[2];
+    if (W > 16 || L > 16) return null;
+    return { seed: seed, liga: p[1], alm: p[2] === '1', rule: rm ? { k: rm[1], v: rm[2] ? +rm[2] : 0 } : null, vs: { W: W, L: L } };
+  }
+  function limpaUrl() { try { history.replaceState(null, '', location.pathname); } catch (e) { /* sem history */ } }
+  function copyDuelo() {
+    var txt = shareText() + '\n\nConsegue fazer melhor? Mesmos times, mesmos adversários, mesma sorte:\n' + linkDuelo();
+    copiar(txt, 'share', 'toast', 'Desafio copiado. Mande para um amigo!');
+  }
+
   // ---------- state ----------
   var state, roller = null, timers = [];
   function fresh() {
     return { v: 3, alm: false, flashAll: false, phase: 'home', mode: null, seed: 0, day: '', rolls: [], rerolls: E.CFG.REROLLS, team: null, sel: null, spinning: false,
-      lineup: [null, null, null, null, null, null, null], opps: null, sim: null, rev: { r: 0, g: 0 }, counted: false, flash: -1 };
+      lineup: [null, null, null, null, null, null, null], opps: null, sim: null, rev: { r: 0, g: 0 }, counted: false, flash: -1,
+      rule: null, wk: '', vs: null, ganho: null };
   }
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
   function getRoller() {
-    if (!roller) { roller = new E.Roller(state.seed); for (var i = 0; i < state.rolls.length; i++) roller.next(D); }
+    if (!roller) {
+      roller = state.rule && (state.rule.k === 'dec' || state.rule.k === 'fr') ? new RuleRoller(state.seed, state.rule) : new E.Roller(state.seed);
+      for (var i = 0; i < state.rolls.length; i++) roller.next(D);
+    }
     return roller;
   }
   function lineupPlayers() { return state.lineup.map(function (e) { return e ? E.player(D, e.ti, e.k) : null; }); }
@@ -1235,20 +1540,26 @@ footer.foot a { color: inherit; }
     if (emAndamento()) { askLeave(acao, titulo, rotulo); return; }
     acao();
   }
-  function start(mode) {
-    trocaDeTela(function () { comecaPartida(mode); }, 'Começar outra partida?', 'Começar a partida nova');
+  // opts (opcional): { rule, seed, vs, alm } — modos especiais e duelo de amigo.
+  function start(mode, opts) {
+    trocaDeTela(function () { comecaPartida(mode, opts); }, 'Começar outra partida?', 'Começar a partida nova');
   }
-  function comecaPartida(mode) {
+  function comecaPartida(mode, opts) {
+    opts = opts || {};
     clearTimers();
     state = fresh();
     roller = null;
     state.mode = mode;
-    state.alm = !!pref.alm;
+    if (mode === 'week') { state.wk = weekKey(); state.rule = regraDaSemana(state.wk); }
+    else if (opts.rule) state.rule = opts.rule;
+    state.alm = regraForcaClassico(state.rule) ? false : (opts.alm != null ? !!opts.alm : !!pref.alm);
+    if (opts.vs) state.vs = opts.vs;
     E.setMode(state.alm ? 'alm' : 'classic');
     // A semente guarda a string antiga de propósito: trocá-la reembaralharia todos os
     // desafios do dia, inclusive os que já foram jogados e registrados.
     if (mode === 'daily') { state.day = todayKey(); state.seed = E.hashStr('16a0|' + (oly() ? 'oly|' : '') + (state.alm ? 'alm|' : '') + state.day); }
-    else state.seed = randSeed();
+    else if (mode === 'week') state.seed = E.hashStr('quinteto|semana|' + liga + '|' + (state.alm ? 'alm|' : '') + state.wk);
+    else state.seed = typeof opts.seed === 'number' ? opts.seed : randSeed();
     state.phase = 'draft';
     render();
     scrollTop();
@@ -1279,9 +1590,13 @@ footer.foot a { color: inherit; }
       timers.push(setTimeout(tick, 35 + i * i * 1.6));
     })();
   }
-  function select(k) { state.sel = state.sel === k ? null : k; render(); }
+  function select(k) {
+    if (state.sel !== k && bloqueio(E.player(D, state.team, k))) return;
+    state.sel = state.sel === k ? null : k; render();
+  }
   function place(slot) {
     if (state.team == null || state.sel == null || state.lineup[slot]) return;
+    if (bloqueio(E.player(D, state.team, state.sel))) return;
     var taken = takenPids(), bk = -1, bo = -1, tr = D.t[state.team].r;
     shownKs(state.team).forEach(function (k) { if (!taken[tr[k][0]] && tr[k][2] > bo) { bo = tr[k][2]; bk = k; } });
     state.lineup[slot] = { ti: state.team, k: state.sel, bk: bk, bo: bo };
@@ -1348,11 +1663,14 @@ footer.foot a { color: inherit; }
   }
   function dailyKey() { return state.alm ? 'dailyAlm' : 'daily'; }
   function dailyDone(all, day) { var d = diarioDe(all, state.alm); return !!(d && d[day || state.day]); }
+  // Desafio da semana: registro próprio por liga, chave = segunda-feira (+ 'a' no almanaque).
+  function semanal(all) { var r = raizLiga(all); r.week = plainObject(r.week) || {}; return r.week; }
+  function weekDone(all, wk, alm) { return !!semanal(all)[(wk || state.wk) + ((alm != null ? alm : state.alm) ? 'a' : '')]; }
   function record() {
     if (perdeuAVez) return; // a outra aba é a dona da partida salva
     var all = load(), sim = state.sim, dk = dailyKey();
     // Rejogada do mesmo desafio não entra nos números: só a primeira tentativa do dia conta.
-    var replay = state.mode === 'daily' && dailyDone(all);
+    var replay = (state.mode === 'daily' && dailyDone(all)) || (state.mode === 'week' && weekDone(all));
     var s = statsDe(all, state.alm), diario = raizLiga(all);
     if (!replay) {
       if (state.alm) { var hits = almHits(); if (s.bestHits == null || hits > s.bestHits) s.bestHits = hits; }
@@ -1361,9 +1679,11 @@ footer.foot a { color: inherit; }
       if (sim.champion && sim.L === 0) s.perfect = (s.perfect || 0) + 1;
       if (sim.champion && (s.bestL == null || sim.L < s.bestL)) s.bestL = sim.L;
       if (state.mode === 'daily') diario[dk][state.day] = { W: sim.W, L: sim.L, c: sim.champion ? 1 : 0, r: sim.rounds.length, h: state.alm ? almHits() : null };
+      if (state.mode === 'week') semanal(all)[state.wk + (state.alm ? 'a' : '')] = { W: sim.W, L: sim.L, c: sim.champion ? 1 : 0 };
     }
     state.replay = replay;
     save(all);
+    if (!replay) registraProgresso(all);
     saveGame();
   }
 
@@ -1379,15 +1699,18 @@ footer.foot a { color: inherit; }
   }
   function shareText() {
     var sim = state.sim, lines = [];
-    lines.push('Quinteto 🏀 ' + (state.alm ? 'Almanaque · ' : '') + (state.mode === 'daily'
+    lines.push('Quinteto 🏀 ' + (oly() ? 'Olimpíadas · ' : '') + (state.alm ? 'Almanaque · ' : '') + (state.mode === 'daily'
       ? 'Desafio #' + dayNo(state.day) + ' (' + fmtDate(state.day) + ')' + (state.replay ? ' · rejogada' : '')
-      : 'Jogo livre'));
+      : state.mode === 'week' ? 'Desafio da semana (' + fmtDate(state.wk).slice(0, 5) + ')' + (state.replay ? ' · rejogada' : '')
+      : state.vs ? 'Duelo' : 'Jogo livre'));
+    if (state.rule) lines.push('Regra: ' + regraNome(state.rule));
     if (state.alm) lines.push('Draft: ' + almHits() + '/7 acertos');
     lines.push(headline(sim) + ' · ' + sim.W + '-' + sim.L + (sim.champion ? ' 🏆' : ''));
     var tags = exConf().tags;
     sim.rounds.forEach(function (R, i) {
       lines.push(R.games.map(function (g) { return g.win ? '🟩' : '🟥'; }).join('') + ' ' + tags[i]);
     });
+    if (state.ganho && state.ganho.seq >= 2) lines.push('🔥 ' + state.ganho.seq + ' dias seguidos');
     return lines.join('\n');
   }
   // Um copiador só para os dois botões. writeText pode ser recusado (iframe, permissão) e
@@ -1484,9 +1807,13 @@ footer.foot a { color: inherit; }
     if (state.phase === 'home') items.push(oly() ? ['Seleções', '1952–2024'] : ['Lendas', '1950–2026']);
     else {
       items.push([state.mode === 'daily' ? 'Desafio' : 'Modo', state.mode === 'daily' ? '#' + dayNo(state.day) : 'Livre']);
+      if (state.mode === 'week') items[0] = ['Semana', fmtDate(state.wk).slice(0, 5)];
+      if (state.vs) items[0] = ['', 'Duelo'];
       if (state.alm) items.push(['', 'Almanaque']);
+      if (state.rule) items.push(['', regraNome(state.rule)]);
       if (state.phase === 'draft') {
         items.push(['Escolha', Math.min(picksMade() + 1, 7) + '/7']); items.push(['Trocas', String(state.rerolls)]);
+        if (state.rule && state.rule.k === 'teto') items.push(['Teto', String(TETO - gastoTeto())]);
       }
       if (state.phase === 'playoffs' && state.sim) {
         var W = 0, L = 0;
@@ -1624,11 +1951,25 @@ footer.foot a { color: inherit; }
       modeBtn(false, 'Clássico', oly() ? 'Nota, jogos, pontos e o peso no ataque à vista.' : 'Overall, estatísticas e as 17 características à vista.'),
       modeBtn(true, 'Almanaque', oly() ? 'Sem números: só nome, posição e seleção. Vale o que você lembra.' : 'Sem números: só nome, posição e time. Vale o que você lembra.')
     ]));
+    var wk = weekKey(), regraSem = regraDaSemana(wk), semAlm = regraForcaClassico(regraSem) ? false : alm;
+    var semFeita = semanal(all)[wk + (semAlm ? 'a' : '')];
     var buttons = h('div', { class: 'row' }, [
       h('button', { class: 'btn primary big', type: 'button', onclick: function () { start('daily'); } }, [done ? 'Jogar o desafio de novo' : 'Desafio do dia']),
+      h('button', { class: 'btn big', type: 'button', onclick: function () { start('week'); } }, ['Desafio da semana']),
       h('button', { class: 'btn big', type: 'button', onclick: function () { start('free'); } }, ['Jogo livre'])
     ]);
-    var kids = [hero, ligas, modes, buttons];
+    var semana = h('p', { class: 'note', text: 'Desafio da semana: ' + regraNome(regraSem) + '. ' + regraDesc(regraSem)
+      + (regraForcaClassico(regraSem) && alm ? ' Esta regra é jogada no modo clássico.' : '')
+      + (semFeita ? ' Você já jogou: ' + (semFeita.c ? (semFeita.L === 0 ? 'campanha perfeita' : 'campeão') : 'eliminado') + ', ' + semFeita.W + '-' + semFeita.L + '.' : ' Vale até domingo e é igual para todo mundo.') });
+    var especiais = h('section', { class: 'especiais', 'aria-label': 'Modos especiais' }, [
+      h('h3', { text: 'Modos especiais' }),
+      h('div', { class: 'row' }, [['dec', 'Década sorteada'], ['fr', oly() ? 'Seleção única' : 'Franquia única'], ['sem', 'Sem estrelas'], ['teto', 'Teto salarial']].map(function (m) {
+        return h('button', { class: 'btn', type: 'button', onclick: function () { start('free', { rule: sorteiaRegra(Math.random, m[0]) }); } }, [m[1]]);
+      })),
+      h('p', { class: 'note', text: 'Década sorteada: só times de uma década. ' + (oly() ? 'Seleção única: todas as edições de um só país. ' : 'Franquia única: todas as temporadas de uma só franquia. ')
+        + 'Sem estrelas: ninguém com ' + SEM_ESTRELA + '+. Teto salarial: a soma das 7 notas não passa de ' + TETO + '.' })
+    ]);
+    var kids = [hero, ligas, modes, buttons, semana];
     if (deOutraAba) kids.splice(1, 0, h('div', { class: 'fitbox' }, [
       h('p', { class: 'lede', text: 'Há uma partida em andamento em outra aba do Quinteto. Esta aba não assumiu nada, para as duas não gravarem uma por cima da outra.' }),
       h('div', { class: 'row' }, [h('button', { class: 'btn', type: 'button', onclick: assumeDeOutraAba }, ['Assumir a partida aqui'])])
@@ -1639,8 +1980,31 @@ footer.foot a { color: inherit; }
       stat(st.played, 'jogos'), stat(st.titles || 0, 'títulos'), stat(st.perfect || 0, 'campanhas 16-0'),
       alm ? stat(st.bestHits != null ? st.bestHits + '/7' : '–', 'melhor draft') : stat(st.bestL != null ? '16-' + st.bestL : '–', 'melhor título')
     ]));
+    kids.push(painelProgresso(all));
+    kids.push(especiais);
     kids.push(howTo());
     return h('div', { style: 'display:grid;gap:22px' }, kids);
+  }
+  function painelProgresso(all) {
+    var prog = loadProg(), nv = nivel(prog.xp), seq = sequencia(all);
+    var pct = nv.prox ? (prog.xp - nv.base) / (nv.prox - nv.base) * 100 : 100;
+    var nConq = Object.keys(prog.ach).filter(function (id) { return conqDe(id); }).length;
+    var nAlb = Object.keys(prog.album[liga]).length;
+    return h('section', { class: 'prog', 'aria-label': 'Seu progresso' }, [
+      h('div', { class: 'lvl' }, [
+        h('span', { class: 'n', text: String(nv.n) }),
+        h('span', { style: 'min-width:0' }, [h('b', { text: 'Nível ' + nv.n + ' · ' + nv.nome }),
+          h('small', { text: nv.prox ? prog.xp + ' de ' + nv.prox + ' XP para ' + nv.proxNome : prog.xp + ' XP · nível máximo' })]),
+        h('span', { class: 'xpbar', role: 'img', 'aria-label': Math.round(pct) + '% do nível' }, [h('i', { style: 'width:' + pct.toFixed(1) + '%' })])
+      ]),
+      h('div', { class: 'chips' }, [
+        h('span', { class: 'chip' + (seq.n ? ' fogo' : '') }, ['🔥 ', h('b', { text: String(seq.n) }), seq.n === 1 ? ' dia seguido' : ' dias seguidos',
+          seq.n && !seq.hoje ? h('small', { text: ' · jogue o desafio de hoje para manter' }) : null,
+          prog.bestStreak > seq.n ? h('small', { text: ' · recorde ' + prog.bestStreak }) : null]),
+        h('button', { class: 'chip', type: 'button', onclick: abreConquistas }, ['🏅 ', h('b', { text: nConq + '/' + CONQ.length }), ' conquistas']),
+        h('button', { class: 'chip', type: 'button', onclick: abreAlbum }, ['📒 ', h('b', { text: String(nAlb) }), ' no álbum'])
+      ])
+    ]);
   }
   // Assumir é explícito: a outra aba recebe o evento de storage e é avisada de que perdeu a vez.
   function assumeDeOutraAba() {
@@ -1654,7 +2018,7 @@ footer.foot a { color: inherit; }
   // TUDO que é derivado dos dados da liga é zerado aqui. Enquanto eram quatro atribuições
   // soltas no onclick da troca de liga, acrescentar um cache novo significava lembrar de vir
   // até aqui — e quem esquecesse veria número da NBA dentro do modo olímpico, sem erro nenhum.
-  function limpaCaches() { STAR_EVERY = null; CHAMP_RANGE = null; }
+  function limpaCaches() { STAR_EVERY = null; CHAMP_RANGE = null; FANTASMA = null; ALBUM_IDX = null; }
   // Um radiogroup de verdade anda com as setas, e só o botão marcado entra na ordem do Tab.
   // Sem isto, o leitor de tela anunciava "grupo de rádio" e as setas não faziam nada.
   function setasNoGrupo(grupo) {
@@ -1862,6 +2226,7 @@ footer.foot a { color: inherit; }
       var open = state.lineup.map(function (e, i) { return e ? null : SLOT_AB[i] === 'RES' ? 'banco' : SLOT_AB[i]; }).filter(Boolean);
       var uniq = open.filter(function (v, i) { return open.indexOf(v) === i; });
       return h('div', { style: 'display:grid;gap:18px' }, [head,
+        state.rule ? h('p', { class: 'daily-done', text: regraNome(state.rule) + ': ' + regraDesc(state.rule) + (state.rule.k === 'teto' ? ' Restam ' + (TETO - gastoTeto()) + '.' : '') }) : null,
         h('p', { class: 'lede', text: 'Vagas abertas: ' + uniq.join(', ') + '. ' + (state.alm ? 'No almanaque, os números só aparecem quando o time fechar. ' : '') + (oly() ? 'O sorteio escolhe um país e depois uma edição olímpica dele; seleções com jogadores de nota alta saem menos.' : 'O sorteio escolhe uma franquia e depois uma temporada dela; temporadas com grandes estrelas saem menos.') }),
         h('div', { class: 'row' }, [h('button', { class: 'btn primary big', type: 'button', onclick: function () { roll(false); } }, [dieIcon(), 'Sortear time'])])
       ]);
@@ -1883,16 +2248,17 @@ footer.foot a { color: inherit; }
       var taken = takenPids(), hide = hiddenNums();
       var order = E.shownKs(D, state.team);
       if (hide) order.sort(function (a, b) { return t.r[a][1] - t.r[b][1] || D.pl[t.r[a][0]].localeCompare(D.pl[t.r[b][0]]); });
-      var list = h('ul', { class: 'roster', 'aria-label': 'Elenco de ' + teamLabel(state.team) });
+      var list = h('ul', { class: 'roster', 'aria-label': 'Elenco de ' + teamLabel(state.team) }), livres = 0;
       order.forEach(function (k) {
-        var p = E.player(D, state.team, k), isTaken = !!taken[p.pid], sel = state.sel === k;
+        var p = E.player(D, state.team, k), isTaken = !!taken[p.pid], sel = state.sel === k, barrado = isTaken ? '' : bloqueio(p);
+        if (!isTaken && !barrado) livres++;
         var li = h('li', { class: sel ? 'sel' : null }, [
-          h('button', { class: 'pl', type: 'button', disabled: isTaken, 'aria-expanded': sel ? 'true' : 'false', onclick: function () { select(k); } }, hide ? [
+          h('button', { class: 'pl', type: 'button', disabled: isTaken || !!barrado, 'aria-expanded': sel ? 'true' : 'false', onclick: function () { select(k); } }, hide ? [
             h('span', { class: 'pos', text: E.POS[p.pos] }),
-            h('span', { class: 'who' }, [h('b', { text: p.name }), h('small', { text: isTaken ? 'Já está no seu time' : posName(p) })])
+            h('span', { class: 'who' }, [h('b', { text: p.name }), h('small', { text: isTaken ? 'Já está no seu time' : barrado || posName(p) })])
           ] : [
             h('span', { class: 'pos', text: E.POS[p.pos] }),
-            h('span', { class: 'who' }, [h('b', { text: p.name }), h('small', { text: isTaken ? 'Já está no seu time' : statLine(p) })]),
+            h('span', { class: 'who' }, [h('b', { text: p.name }), h('small', { text: isTaken ? 'Já está no seu time' : barrado || statLine(p) })]),
             h('span', { class: 'ovr ' + tier(p.ovr), text: String(p.ovr) }),
             attrStrip(p)
           ])
@@ -1901,6 +2267,10 @@ footer.foot a { color: inherit; }
         list.appendChild(li);
       });
       kids.push(list);
+      // Com regra, um time pode não ter ninguém escolhível. Sem esta saída, quem já gastou a
+      // troca ficaria preso na partida.
+      if (!livres) kids.push(h('div', { class: 'row' }, [h('button', { class: 'btn primary', type: 'button', onclick: function () { roll(false); } },
+        [dieIcon(), 'Ninguém aqui cabe na regra: sortear outro (grátis)'])]));
       kids.push(h('div', { class: 'row', style: 'justify-content:space-between' }, [
         h('button', { class: 'btn', type: 'button', disabled: state.rerolls <= 0, onclick: function () { roll(true); } }, [dieIcon(), state.rerolls > 0 ? 'Trocar time (' + state.rerolls + (state.rerolls === 1 ? ' troca)' : ' trocas)') : 'Sem trocas']),
         h('span', { class: 'note', text: hide ? 'Toque num jogador para escolher a vaga.' : 'Toque num jogador para ver características e vagas.' })
@@ -2073,9 +2443,12 @@ footer.foot a { color: inherit; }
         : sim.champion ? 'Título com ' + sim.L + (sim.L === 1 ? ' derrota' : ' derrotas') + '. A campanha perfeita fica para a próxima.'
         : 'Seu time parou diante do ' + teamLabel(state.opps[sim.rounds.length - 1].team) + '.' }),
       fin && fin.mvp ? h('p', { style: 'margin:0' }, ['MVP das Finais: ', h('b', { text: fin.mvp })]) : null,
+      duelo(),
+      ganhos(),
       h('pre', { class: 'share', id: 'share', text: shareText() }),
       h('div', { class: 'row' }, [
         h('button', { class: 'btn primary', type: 'button', onclick: copyShare }, ['Copiar resultado']),
+        h('button', { class: 'btn', type: 'button', onclick: copyDuelo }, ['Desafiar um amigo']),
         h('button', { class: 'btn', type: 'button', onclick: guard(function () { start('free'); }, 700) }, ['Novo jogo livre']),
         h('button', { class: 'link', type: 'button', onclick: guard(function () { home(); }, 700) }, ['Início'])
       ]),
@@ -2083,6 +2456,24 @@ footer.foot a { color: inherit; }
       hasSupport() ? h('p', { class: 'note' }, ['Curtiu o Quinteto? ', h('button', { class: 'link', type: 'button', onclick: openSupport }, ['Apoie o desenvolvedor']), '.']) : null
     ]);
     return card;
+  }
+  function duelo() {
+    if (!state.vs) return null;
+    var eu = placarDuelo(state.sim), ele = placarDuelo(state.vs);
+    return h('p', { class: 'duelo ' + (eu > ele ? 'ok' : eu < ele ? 'bad' : ''), text: 'Duelo: seu amigo fez ' + state.vs.W + '-' + state.vs.L + ' com os mesmos times. '
+      + (eu > ele ? 'Você venceu!' : eu < ele ? 'Ele levou essa.' : 'Empate.') });
+  }
+  function ganhos() {
+    var g = state.ganho;
+    if (!g) return state.replay ? h('p', { class: 'note', text: 'Rejogada: não vale XP nem conquistas.' }) : null;
+    var kids = [h('div', { class: 'xp' }, ['+' + g.xp + ' XP', g.nivel ? h('span', { class: 'badge champ', text: 'Subiu para ' + g.nivel }) : null,
+      g.album ? h('span', { class: 'note', text: ' · ' + g.album + (g.album === 1 ? ' figurinha nova' : ' figurinhas novas') + ' no álbum' }) : null])];
+    if (g.novas.length) kids.push(h('ul', { class: 'conq' }, g.novas.map(function (id) {
+      var c = conqDe(id);
+      return c ? h('li', { class: 'on nova' }, [h('span', { class: 'em', 'aria-hidden': 'true', text: c[1] }),
+        h('span', { style: 'min-width:0' }, [h('b', { text: 'Conquista: ' + c[2] }), h('small', { text: c[3] })])]) : null;
+    })));
+    return h('div', { class: 'ganhos' }, kids);
   }
   function home() { trocaDeTela(voltaPraHome, 'Sair da partida?', 'Sair e voltar ao início'); }
   // Sem parâmetro de atalho: o antigo home(true) era exatamente o jeito de pular a pergunta,
@@ -2226,7 +2617,12 @@ footer.foot a { color: inherit; }
     // thread num laço) ou esvaziavam a tela (um day que não é texto quebra key.split).
     if (!Array.isArray(st.rolls) || st.rolls.length > 400) return null;
     if (typeof st.day !== 'string' || st.day.length > 12) return null;
-    if (st.mode != null && st.mode !== 'daily' && st.mode !== 'free') return null;
+    if (st.mode != null && st.mode !== 'daily' && st.mode !== 'free' && st.mode !== 'week') return null;
+    if (!regraValida(st.rule)) return null;
+    if (st.wk != null && (typeof st.wk !== 'string' || st.wk.length > 12)) return null;
+    if (st.mode === 'week' && (!st.wk || !st.rule)) return null;
+    if (st.vs != null && (!plainObject(st.vs) || typeof st.vs.W !== 'number' || typeof st.vs.L !== 'number')) return null;
+    if (st.ganho != null && (!plainObject(st.ganho) || !Array.isArray(st.ganho.novas))) st.ganho = null;
     // alm decide o que a tela mostra e quanto vale o entrosamento. Um valor de outro tipo
     // ("" ou 0) atravessava tudo e virava modo clássico em silêncio no meio de uma campanha
     // do almanaque, com as notas aparecendo onde o jogador tinha escolhido sem ver nada.
@@ -2307,6 +2703,26 @@ footer.foot a { color: inherit; }
     E.setMode(state.alm ? 'alm' : 'classic');
     lastKey = ''; render();
     if (state.phase === 'playoffs') runReveal();
+    abreDuelo();
+  }
+  // Link de duelo (?duelo=...): mesma semente, mesma liga, mesmo modo e mesma regra.
+  function abreDuelo() {
+    var d = leDuelo();
+    if (!d) return;
+    limpaUrl();
+    var vai = function () {
+      if (liga !== d.liga) { pref.liga = setLiga(d.liga); savePref(pref); deOutraAba = null; limpaCaches(); }
+      if (!regraValida(d.rule)) return;
+      comecaPartida('free', { seed: d.seed, rule: d.rule, vs: d.vs, alm: d.alm });
+    };
+    openDialog('Você foi desafiado!', [
+      h('p', { class: 'lede', text: 'Um amigo fez ' + d.vs.W + '-' + d.vs.L + ' no ' + (d.liga === 'oly' ? 'modo Olimpíadas' : 'modo NBA') + (d.alm ? ', almanaque' : '')
+        + '. Você recebe os mesmos times sorteados, os mesmos adversários e a mesma sorte nos jogos. Consegue fazer melhor?' }),
+      h('div', { class: 'row' }, [
+        h('button', { class: 'btn primary', type: 'button', onclick: function () { fecharPainel(); trocaDeTela(vai, 'Começar o duelo?', 'Começar o duelo'); } }, ['Aceitar o duelo']),
+        h('button', { class: 'btn', type: 'button', onclick: function () { fecharPainel(); } }, ['Agora não'])
+      ])
+    ]);
   }
   var hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) { try { hot.snapshot(function () { return { fp: fingerprint(), state: state }; }); } catch (e) { /* ignore */ } }
