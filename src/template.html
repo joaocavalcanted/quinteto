@@ -100,6 +100,14 @@ button { font: inherit; color: inherit; }
 /* Três áreas de largura igual nas pontas, para o logo cair no centro ótico. */
 .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-block: 20px 16px; border-bottom: 1px solid var(--line); }
 .bar-l { justify-self: start; }
+.bar-l { display: flex; align-items: center; gap: 8px; }
+.conta-btn.on { background: var(--accent, #E8762C); border-color: var(--accent, #E8762C); color: #1A0D04; font-weight: 800; font-size: 15px; }
+.campo { display: grid; gap: 6px; margin: 4px 0 14px; }
+.campo label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.campo input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-chip); background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.campo input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.campo .erro { color: #c0392b; font-size: 13px; min-height: 1em; }
+
 .bar-r { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .logo { justify-self: center; display: grid; justify-items: center; gap: 7px; background: none; border: 0; padding: 0; cursor: pointer; }
 .logo .ball { width: 30px; height: 30px; fill: none; stroke: var(--ball); stroke-width: 1.6; }
@@ -480,6 +488,7 @@ button.chip:hover { border-color: var(--gold); }
   <header class="bar">
     <div class="bar-l">
       <button class="icon-btn" id="themeBtn" type="button" aria-pressed="false" aria-label="Alternar tema"></button>
+      <button class="icon-btn conta-btn" id="contaBtn" type="button" aria-haspopup="dialog" aria-label="Entrar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>
     </div>
     <button class="logo" id="logo" type="button" aria-label="Quinteto, voltar ao início">
       <svg class="ball" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="M16 2v28M2 16h28"/><path d="M6 6a19 19 0 0 1 0 20M26 6a19 19 0 0 0 0 20"/></svg>

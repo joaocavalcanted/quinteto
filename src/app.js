@@ -1580,6 +1580,67 @@
     howStep = 0; openDialog('Como jogar', [howTo()], { largo: true });
   });
 
+  // ---------- conta opcional (só para contar jogadores) ----------
+  // Sem senha e sem banco: o apelido e um id aleatório ficam neste aparelho, e o servidor só
+  // guarda um registro por id para o total de jogadores. Jogar nunca depende disso.
+  var CONTA = 'quinteto.conta';
+  var contaBtn = document.getElementById('contaBtn');
+  function lerConta() { try { var c = JSON.parse(localStorage.getItem(CONTA)); return c && c.id && c.nome ? c : null; } catch (e) { return null; } }
+  function novoId() {
+    var b = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  function pintaConta() {
+    var c = lerConta();
+    contaBtn.classList.toggle('on', !!c);
+    contaBtn.setAttribute('aria-label', c ? 'Conta: ' + c.nome : 'Entrar');
+    contaBtn.title = c ? c.nome : 'Entrar';
+    if (c) contaBtn.textContent = c.nome.trim().charAt(0).toUpperCase();
+    else contaBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+  }
+  function registra(c) {
+    try {
+      fetch('/api/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ id: c.id, nome: c.nome, criado: c.criado }) }).catch(function () {});
+    } catch (e) { /* offline ou bloqueado: o jogo segue igual */ }
+  }
+  function abreConta() {
+    var c = lerConta();
+    if (c) {
+      openDialog('Olá, ' + c.nome + '!', [
+        h('p', { class: 'lede', text: 'Você entrou neste aparelho desde ' + new Date(c.criado).toLocaleDateString('pt-BR') + '. Seu progresso continua salvo aqui, como sempre.' }),
+        h('div', { class: 'row' }, [
+          h('button', { class: 'btn', type: 'button', onclick: function () { try { localStorage.removeItem(CONTA); } catch (e) {} pintaConta(); fecharPainel(); } }, ['Sair']),
+          h('button', { class: 'btn primary', type: 'button', onclick: function () { fecharPainel(); } }, ['Voltar ao jogo'])
+        ])
+      ]);
+      return;
+    }
+    var inp = h('input', { id: 'apelido', type: 'text', maxlength: '24', autocomplete: 'nickname', placeholder: 'Ex.: Jordan23', required: true });
+    var erro = h('p', { class: 'erro', 'aria-live': 'polite' });
+    function entrar(ev) {
+      if (ev) ev.preventDefault();
+      var nome = inp.value.replace(/\s+/g, ' ').trim();
+      if (nome.length < 2) { erro.textContent = 'Use pelo menos 2 letras.'; inp.focus(); return; }
+      var conta = { id: novoId(), nome: nome.slice(0, 24), criado: Date.now() };
+      try { localStorage.setItem(CONTA, JSON.stringify(conta)); } catch (e) { naoSalvou(); }
+      registra(conta); pintaConta(); fecharPainel();
+    }
+    openDialog('Entrar no Quinteto', [
+      h('p', { class: 'lede', text: 'É opcional e sem senha: só um apelido para você fazer parte da contagem de jogadores. Dá para jogar normalmente sem entrar.' }),
+      h('form', { onsubmit: entrar }, [
+        h('div', { class: 'campo' }, [h('label', { for: 'apelido', text: 'Seu apelido' }), inp, erro]),
+        h('div', { class: 'row' }, [
+          h('button', { class: 'btn primary', type: 'submit' }, ['Entrar']),
+          h('button', { class: 'btn', type: 'button', onclick: function () { fecharPainel(); } }, ['Agora não'])
+        ])
+      ])
+    ]);
+    setTimeout(function () { inp.focus(); }, 50);
+  }
+  contaBtn.addEventListener('click', abreConta);
+  pintaConta();
+
   // ---------- duas abas na mesma chave ----------
   // O evento storage só chega nas OUTRAS abas. Quando a outra aba grava por cima da partida
   // desta, esta para de gravar e avisa, em vez de perder a campanha em silêncio.
