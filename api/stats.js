@@ -1,9 +1,16 @@
 // Total de jogadores com conta. Protegido por ?key= (variável STATS_KEY na Vercel).
-import { list, get } from '@vercel/blob';
+import { list, get, del } from '@vercel/blob';
 
 export default async function handler(req, res) {
   const key = process.env.STATS_KEY;
   if (!key || req.query.key !== key) return res.status(401).json({ erro: 'chave' });
+  // Remover um registro (teste ou spam): ?apagar=<id>
+  if (req.query.apagar) {
+    const id = String(req.query.apagar);
+    if (!/^[a-f0-9]{24}$/.test(id)) return res.status(400).json({ erro: 'id' });
+    await del(`jogadores/${id}.json`);
+    return res.status(200).json({ apagado: id });
+  }
   const blobs = [];
   let cursor;
   do {
