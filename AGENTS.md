@@ -11,6 +11,11 @@ Produção: https://dreamteam-quinteto.vercel.app (Vercel, deploy automático no
 | HTML, CSS, meta tags/SEO | `src/template.html` |
 | Gerado — **nunca editar à mão** | `index.html` (sai de `python3 build.py`) |
 
+## Conta opcional e contagem de jogadores
+- Botão de conta no topo (`#contaBtn`, código em `src/app.js`, seção "conta opcional"): só apelido, sem senha; id aleatório em `localStorage['quinteto.conta']`.
+- `api/entrar.js` grava `jogadores/<id>.json` no Vercel Blob privado (`quinteto-jogadores`, env `BLOB_READ_WRITE_TOKEN`). `api/stats.js?key=STATS_KEY` dá os totais; `&apagar=<id>` remove um registro.
+- Na VM: `/opt/data/scripts/quinteto_stats.sh` (a chave fica em `/opt/data/secrets/`, nunca no repositório). CSP precisa manter `connect-src 'self'`.
+
 ## Regras
 - Edite só `src/`; depois rode `python3 build.py`. O CI falha se `index.html` estiver desatualizado.
 - localStorage: nunca renomear chave sem migrar a antiga (ver `par` de migração em `src/app.js`).
