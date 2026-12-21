@@ -1,3 +1,10 @@
 src/
 build.py
 .git/
+AGENTS.md
+CLAUDE.md
+scripts/
+docs/
+TASKS.md
+README.md
+LEIA-ME.txt
