@@ -1,0 +1,43 @@
+# Quinteto
+
+> Jogo de navegador em português: sorteie times de qualquer temporada da NBA (1949-50 a 2025-26) ou seleções olímpicas masculinas (1952 a 2024), escale um quinteto com dois reservas e tente vencer quatro séries melhor de 7 sem perder nenhum jogo.
+
+Protótipo de fã, sem vínculo com a NBA, a FIBA ou o COI; não é um jogo oficial. As notas não são as oficiais da 2K: são calculadas a partir de estatísticas reais. Funciona direto no navegador, sem instalar nada e sem cadastro obrigatório.
+
+## Jogar
+
+- [Quinteto](https://dreamteam-quinteto.vercel.app): página do jogo (inclui "Como jogar" e a explicação de como as notas são calculadas)
+
+## Como jogar
+
+- Sorteio: cada sorteio traz um time (franquia e temporada da NBA, ou país e edição olímpica). Há 1 troca de time por jogo.
+- Escolha: pegue um jogador de cada time sorteado e coloque-o como titular (PG, SG, SF, PF ou C) ou no banco; fora da posição, a nota cai. São 7 jogadores no total.
+- Encaixe: o time ganha bônus quando a formação faz sentido (no modo NBA: armador, arremessadores, protetor do aro, reboteiro e defesa de perímetro) e perde força quando falta alguém.
+- Playoffs: 4 séries melhor de 7 contra grandes times da história, cada vez mais fortes.
+- 16-0: a campanha perfeita é vencer os 16 jogos sem perder nenhum.
+
+## Modos
+
+- NBA: todos os times de todas as temporadas de 1949-50 a 2025-26, incluindo franquias extintas; overall de 40 a 99 e 17 características em 6 grupos.
+- Olimpíadas: as 19 edições masculinas de 1952 a 2024; a nota vem da colocação da seleção e do ataque no próprio torneio.
+- Clássico (com os números à vista) ou almanaque (só nome, posição e time; vale o que você lembra).
+- Desafio do dia e desafio da semana: mesma sequência de times, adversários e sorte para todo mundo.
+- Modos especiais: década sorteada, franquia única (seleção única nas Olimpíadas), sem estrelas e teto salarial.
+- Duelo: um link que dá a um amigo os mesmos times, os mesmos adversários e a mesma sorte.
+
+## Progresso
+
+- Nível e XP, sequência de dias jogando o desafio do dia.
+- 21 conquistas (por exemplo: Perfeito, 16-0; Duelista, vencer um duelo de um amigo; Dupla coroa, títulos na NBA e nas Olimpíadas).
+- Álbum de figurinhas: cada jogador levado até o fim de uma campanha entra no álbum.
+- O progresso fica salvo no próprio navegador.
+
+## Fontes dos dados
+
+- [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets): dados da Basketball-Reference para o modo NBA
+- [Olympedia](https://www.olympedia.org/event_names/121): jogos e pontos das Olimpíadas
+- Wikipédia: posição e altura nas escalações olímpicas
+
+## Autor
+
+- [João Cavalcante](https://joaocavalcante.vercel.app): desenvolvedor do Quinteto
